@@ -1,5 +1,7 @@
 # Feature Flags Service
 
+**Navegação** · [Estado](#estado) · [Como executar](#como-executar) · [Endpoints](#endpoints) · [Código e estudo](docs/ENGENHARIA_REVERSA.md)
+
 API Spring Boot para habilitar e desabilitar feature flags em memória. O padrão para flags desconhecidas é **false**.
 
 ## Estado
@@ -181,3 +183,7 @@ persistente e imutável exigida em ambientes regulados.
 ## Guia para contribuir
 
 Veja o [roteiro de testes e manutenção](docs/GUIA_DE_VALIDACAO.md) para validar mudanças com comandos e cenários específicos deste projeto.
+
+## Código e roteiro de estudo
+
+Como garantir que o mesmo identificador receba uma decisão consistente após novas consultas? O [guia de engenharia reversa](docs/ENGENHARIA_REVERSA.md) reúne o mapa dos módulos e uma pergunta técnica baseada no projeto.
