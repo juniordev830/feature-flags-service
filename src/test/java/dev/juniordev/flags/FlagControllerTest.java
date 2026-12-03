@@ -85,4 +85,16 @@ class FlagControllerTest {
         mvc.perform(get("/api/flags").header("X-Admin-Token", TOKEN))
             .andExpect(jsonPath("$['reset.demo']").doesNotExist());
     }
+
+    @Test
+    void duplicateBulkKeyRejectsWholeUpdate() throws Exception {
+        mvc.perform(post("/api/flags/bulk").header("X-Admin-Token", TOKEN)
+                .contentType("application/json")
+                .content("{\"bulk.duplicate\":false,\"bulk.untouched\":true,\"bulk.duplicate\":true}"))
+            .andExpect(status().isBadRequest());
+        mvc.perform(get("/api/flags").header("X-Admin-Token", TOKEN))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$['bulk.duplicate']").doesNotExist())
+            .andExpect(jsonPath("$['bulk.untouched']").doesNotExist());
+    }
 }

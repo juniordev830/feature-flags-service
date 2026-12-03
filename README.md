@@ -106,7 +106,10 @@ Todas as três rotas exigem `X-Admin-Token`. O formato é:
 Fluxo recomendado: exporte a configuração de origem, revise o arquivo,
 envie-o primeiro para `/snapshot/validate` e somente depois para
 `/snapshot/import`. Um snapshot inválido é recusado integralmente,
-sem modificar flags. A importação aceita entre 1 e 500 flags; nomes
+sem modificar flags. Chaves JSON repetidas em um mesmo objeto, mesmo dentro
+de um snapshot ou de uma atualização em lote, resultam em HTTP 400 em vez de
+sobrescrever silenciosamente o valor anterior.
+A importação aceita entre 1 e 500 flags; nomes
 devem obedecer ao padrão da API, e percentuais precisam estar entre 0 e 100.
 
 **Importante:** a importação é um *merge*, não uma restauração destrutiva.
