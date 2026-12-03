@@ -201,4 +201,17 @@ class SnapshotControllerTest {
         mvc.perform(get("/api/flags/bulk.limit.0"))
             .andExpect(jsonPath("$.enabled").value(false));
     }
+
+    @Test
+    void duplicateNestedSnapshotFieldRejectsWholeImport() throws Exception {
+        String body = snapshot(entry("snapshot.untouched", true, 25)
+            + ",\"snapshot.duplicate\":{\"enabled\":false,\"enabled\":true,\"rolloutPercentage\":40}");
+        mvc.perform(post("/api/flags/snapshot/import").header("X-Admin-Token", TOKEN)
+                .contentType(MediaType.APPLICATION_JSON).content(body))
+            .andExpect(status().isBadRequest());
+        mvc.perform(get("/api/flags/snapshot").header("X-Admin-Token", TOKEN))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$['flags']['snapshot.untouched']").doesNotExist())
+            .andExpect(jsonPath("$['flags']['snapshot.duplicate']").doesNotExist());
+    }
 }
