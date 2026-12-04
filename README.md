@@ -69,7 +69,7 @@ O GitHub Actions executa testes em pushes e pull requests, incluindo casos de au
 
 ## Segurança e limitações
 
-O token administrativo não deve ser versionado nem colocado em logs. Apesar de o serviço estar restrito a localhost, **o endpoint público de leitura não deve ser exposto na internet** sem autenticação e TLS adequados. As flags são armazenadas somente em memória, não há auditoria de alterações, autorização multiusuário nem persistência; dados são perdidos ao reiniciar. O endpoint de listagem entrega um snapshot aproximado sob alterações concorrentes.
+O token administrativo não deve ser versionado nem colocado em logs. Apesar de o serviço estar restrito a localhost, **o endpoint público de leitura não deve ser exposto na internet** sem autenticação e TLS adequados. As flags e o histórico de alterações são armazenados somente em memória; não há autorização multiusuário nem persistência, e os dados são perdidos ao reiniciar. Uma única listagem, avaliação em lote ou matriz observa uma configuração consistente.
 
 ## Evolução planejada
 
@@ -113,9 +113,9 @@ A importação aceita entre 1 e 500 flags; nomes
 devem obedecer ao padrão da API, e percentuais precisam estar entre 0 e 100.
 
 **Importante:** a importação é um *merge*, não uma restauração destrutiva.
-Ela valida todos os itens antes de escrever, mas alterações administrativas
-simultâneas não possuem isolamento transacional entre flags. A exportação
-reflete uma leitura do estado em memória, que é volátil e reinicia com o processo.
+Ela valida todos os itens antes de escrever. Cada atualização em lote ou por
+snapshot fica visível de uma vez para as leituras no mesmo processo. Isso não
+sincroniza várias instâncias, e os dados em memória são perdidos ao reiniciar.
 Não use feature flags para decisões de autorização ou controle de acesso.
 
 O endpoint `POST /api/flags/bulk` aceita de 1 a 100 alterações por requisição,
@@ -178,8 +178,8 @@ lacunas quando eventos antigos já foram descartados.
 identificador de sujeito, percentual, payload ou valor da flag. Os nomes
 das flags são visíveis somente ao administrador e não devem conter dados
 pessoais. Apenas os **256 eventos mais recentes** são mantidos; reiniciar
-o processo apaga todo o histórico. Alterações concorrentes não oferecem
-ordenação transacional entre a atualização das flags e a gravação do evento.
+o processo apaga todo o histórico. Dentro da mesma instância, as atualizações e
+seus eventos de auditoria seguem a mesma ordem.
 Esse recurso auxilia a depuração, **não substitui** trilha de auditoria
 persistente e imutável exigida em ambientes regulados.
 
