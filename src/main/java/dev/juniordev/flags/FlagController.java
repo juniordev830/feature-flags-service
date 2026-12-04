@@ -2,9 +2,9 @@ package dev.juniordev.flags;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.TreeMap;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
@@ -16,7 +16,9 @@ import org.springframework.web.server.ResponseStatusException;
 public class FlagController {
     private static final Pattern NAME = Pattern.compile("[a-z][a-z0-9._-]{0,63}");
     private record Configuration(boolean enabled, int rolloutPercentage) {}
-    private final ConcurrentHashMap<String, Configuration> flags = new ConcurrentHashMap<>();
+    // Endpoints that read or mutate the registry or its audit journal share this monitor.
+    // Releasing it publishes a complete update and its event as one in-memory operation.
+    private final Map<String, Configuration> flags = new HashMap<>();
     private final FlagAuditLog audit = new FlagAuditLog();
     @Value("${feature.flags.admin-token:}") private String adminToken;
 
@@ -40,7 +42,7 @@ public class FlagController {
     public record RolloutValue(String name, int percentage) {}
 
     @GetMapping("/{name}")
-    public FlagValue read(@PathVariable String name) {
+    public synchronized FlagValue read(@PathVariable String name) {
         validateName(name);
         Configuration config = flags.get(name);
         return new FlagValue(name, config != null && config.enabled());
@@ -48,7 +50,7 @@ public class FlagController {
 
     /** Only explicitly configured flags are listed; unknown flags default to false. */
     @GetMapping
-    public Map<String, Boolean> list(@RequestHeader(value = "X-Admin-Token", required = false) String supplied) {
+    public synchronized Map<String, Boolean> list(@RequestHeader(value = "X-Admin-Token", required = false) String supplied) {
         requireAdminToken(supplied);
         var listed = new TreeMap<String, Boolean>();
         flags.forEach((name, config) -> listed.put(name, config.enabled()));
@@ -60,7 +62,7 @@ public class FlagController {
      * Validation runs before the map is changed, preventing partial writes.
      */
     @PostMapping("/bulk")
-    public Map<String, Boolean> bulkUpdate(
+    public synchronized Map<String, Boolean> bulkUpdate(
             @RequestHeader(value = "X-Admin-Token", required = false) String supplied,
             @RequestBody Map<String, Boolean> updates) {
         requireAdminToken(supplied);
@@ -79,7 +81,7 @@ public class FlagController {
     }
 
     @PutMapping("/{name}")
-    public FlagValue update(@PathVariable String name,
+    public synchronized FlagValue update(@PathVariable String name,
                             @RequestHeader(value = "X-Admin-Token", required = false) String supplied,
                             @RequestBody UpdateFlag update) {
         validateName(name);
@@ -97,7 +99,7 @@ public class FlagController {
      * Rollouts are release controls, NOT authentication or authorization.
      */
     @GetMapping("/{name}/evaluate")
-    public FlagValue evaluate(@PathVariable String name, @RequestParam String subject) {
+    public synchronized FlagValue evaluate(@PathVariable String name, @RequestParam String subject) {
         validateName(name);
         if (subject.isBlank() || subject.length() > 256)
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "subject must contain 1..256 characters");
@@ -115,7 +117,7 @@ public class FlagController {
     public record BatchEvaluationRequest(String subject, java.util.List<String> names) {}
 
     @PostMapping("/evaluate")
-    public Map<String, Boolean> evaluateBatch(@RequestBody BatchEvaluationRequest request) {
+    public synchronized Map<String, Boolean> evaluateBatch(@RequestBody BatchEvaluationRequest request) {
         if (request == null || request.subject() == null ||
                 request.subject().isBlank() || request.subject().length() > 256)
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "subject must contain 1..256 characters");
@@ -145,7 +147,7 @@ public class FlagController {
             java.util.List<String> subjects, java.util.List<String> names) {}
 
     @PostMapping("/evaluate/matrix")
-    public Map<String, Map<String, Boolean>> evaluateMatrix(
+    public synchronized Map<String, Map<String, Boolean>> evaluateMatrix(
             @RequestBody MatrixEvaluationRequest request) {
         if (request == null || request.subjects() == null || request.names() == null ||
                 request.subjects().isEmpty() || request.names().isEmpty() ||
@@ -180,7 +182,7 @@ public class FlagController {
     }
 
     @GetMapping("/{name}/rollout")
-    public RolloutValue readRollout(
+    public synchronized RolloutValue readRollout(
             @PathVariable String name,
             @RequestHeader(value = "X-Admin-Token", required = false) String supplied) {
         validateName(name);
@@ -193,7 +195,7 @@ public class FlagController {
 
     /** A rollout is configured only after the flag has been explicitly created. */
     @PutMapping("/{name}/rollout")
-    public RolloutValue updateRollout(
+    public synchronized RolloutValue updateRollout(
             @PathVariable String name,
             @RequestHeader(value = "X-Admin-Token", required = false) String supplied,
             @RequestBody UpdateRollout update) {
@@ -222,7 +224,7 @@ public class FlagController {
     public record SnapshotImportResult(int version, int imported, java.util.List<String> names) {}
 
     @GetMapping("/snapshot")
-    public SnapshotExport exportSnapshot(
+    public synchronized SnapshotExport exportSnapshot(
             @RequestHeader(value = "X-Admin-Token", required = false) String supplied) {
         requireAdminToken(supplied);
         var result = new TreeMap<String, SnapshotFlag>();
@@ -266,11 +268,11 @@ public class FlagController {
     }
 
     /**
-     * Merge a validated snapshot. Validation is all-or-nothing, but simultaneous
-     * administrative writes are not transactionally isolated across multiple flags.
+     * Merge a validated snapshot. Readers see only the complete state before or
+     * after the merge in this process.
      */
     @PostMapping("/snapshot/import")
-    public SnapshotImportResult importSnapshot(
+    public synchronized SnapshotImportResult importSnapshot(
             @RequestHeader(value = "X-Admin-Token", required = false) String supplied,
             @RequestBody SnapshotImportRequest request) {
         requireAdminToken(supplied);
@@ -285,7 +287,7 @@ public class FlagController {
      * No request body, token or evaluation subject is retained in the journal.
      */
     @GetMapping("/audit")
-    public FlagAuditLog.Page auditPage(
+    public synchronized FlagAuditLog.Page auditPage(
             @RequestHeader(value = "X-Admin-Token", required = false) String supplied,
             @RequestParam(defaultValue = "0") long after,
             @RequestParam(defaultValue = "50") int limit) {
@@ -296,7 +298,7 @@ public class FlagController {
     }
 
     @GetMapping("/audit/{id}")
-    public FlagAuditLog.Event auditEvent(
+    public synchronized FlagAuditLog.Event auditEvent(
             @PathVariable long id,
             @RequestHeader(value = "X-Admin-Token", required = false) String supplied) {
         requireAdminToken(supplied);
@@ -307,7 +309,7 @@ public class FlagController {
     /** Removing a flag restores its default disabled state. */
     @DeleteMapping("/{name}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void delete(@PathVariable String name,
+    public synchronized void delete(@PathVariable String name,
                        @RequestHeader(value = "X-Admin-Token", required = false) String supplied) {
         validateName(name);
         requireAdminToken(supplied);
