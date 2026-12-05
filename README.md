@@ -89,9 +89,10 @@ entre ambientes, mantendo o controle de acesso administrativo.
 | --- | --- | --- |
 | GET | `/api/flags/snapshot` | Exporta as flags explicitamente configuradas, incluindo `enabled` e `rolloutPercentage`. |
 | POST | `/api/flags/snapshot/validate` | Valida o snapshot e lista as flags que seriam atualizadas, sem gravar. |
+| POST | `/api/flags/snapshot/preview` | Compara os valores atuais e propostos sem aplicar alterações. |
 | POST | `/api/flags/snapshot/import` | Mescla as configurações validadas com as existentes. Não remove flags omitidas. |
 
-Todas as três rotas exigem `X-Admin-Token`. O formato é:
+Todas as rotas de snapshot exigem `X-Admin-Token`. O formato é:
 
 ```json
 {
@@ -104,8 +105,12 @@ Todas as três rotas exigem `X-Admin-Token`. O formato é:
 ```
 
 Fluxo recomendado: exporte a configuração de origem, revise o arquivo,
-envie-o primeiro para `/snapshot/validate` e somente depois para
-`/snapshot/import`. Um snapshot inválido é recusado integralmente,
+envie-o para `/snapshot/validate` ou para `/snapshot/preview` e somente
+depois para `/snapshot/import`. A prévia lista apenas os nomes propostos,
+em ordem, com `action` (`create`, `update` ou `unchanged`), `before` e
+`after`. Ela não altera o catálogo, não gera evento e não reserva esse
+estado para uma importação posterior.
+Veja a [especificação](docs/specs/001-previa-snapshot.md). Um snapshot inválido é recusado integralmente,
 sem modificar flags. Chaves JSON repetidas em um mesmo objeto, mesmo dentro
 de um snapshot ou de uma atualização em lote, resultam em HTTP 400 em vez de
 sobrescrever silenciosamente o valor anterior.

@@ -267,6 +267,28 @@ public class FlagController {
         return new SnapshotImportResult(1, validated.size(), java.util.List.copyOf(validated.keySet()));
     }
 
+    public record SnapshotChange(String name, String action, SnapshotFlag before, SnapshotFlag after) {}
+    public record SnapshotPreview(int version, java.util.List<SnapshotChange> changes) {}
+
+    /** Compare only the requested names against one consistent in-memory state. */
+    @PostMapping("/snapshot/preview")
+    public synchronized SnapshotPreview compareSnapshot(
+            @RequestHeader(value = "X-Admin-Token", required = false) String supplied,
+            @RequestBody SnapshotImportRequest request) {
+        requireAdminToken(supplied);
+        var validated = validateSnapshot(request);
+        var changes = validated.entrySet().stream().map(entry -> {
+            Configuration proposed = entry.getValue();
+            Configuration current = flags.get(entry.getKey());
+            String action = current == null ? "create" : current.equals(proposed) ? "unchanged" : "update";
+            SnapshotFlag before = current == null ? null :
+                    new SnapshotFlag(current.enabled(), current.rolloutPercentage());
+            return new SnapshotChange(entry.getKey(), action, before,
+                    new SnapshotFlag(proposed.enabled(), proposed.rolloutPercentage()));
+        }).toList();
+        return new SnapshotPreview(1, changes);
+    }
+
     /**
      * Merge a validated snapshot. Readers see only the complete state before or
      * after the merge in this process.

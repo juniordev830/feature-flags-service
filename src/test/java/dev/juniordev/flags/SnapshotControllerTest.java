@@ -79,6 +79,50 @@ class SnapshotControllerTest {
     }
 
     @Test
+    void comparesRequestedFlagsWithoutMutatingRegistryOrAudit() throws Exception {
+        set("compare.changed", false);
+        set("compare.same", true);
+        set("compare.omitted", true);
+        String originalSnapshot = mvc.perform(get("/api/flags/snapshot").header("X-Admin-Token", TOKEN))
+            .andReturn().getResponse().getContentAsString();
+        String originalAudit = mvc.perform(get("/api/flags/audit").header("X-Admin-Token", TOKEN))
+            .andReturn().getResponse().getContentAsString();
+        String body = snapshot(entry("compare.same", true, 100) + "," +
+            entry("compare.created", false, 100) + "," + entry("compare.changed", false, 35));
+
+        mvc.perform(post("/api/flags/snapshot/preview").header("X-Admin-Token", TOKEN)
+                .contentType(MediaType.APPLICATION_JSON).content(body))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.version").value(1))
+            .andExpect(jsonPath("$.changes.length()").value(3))
+            .andExpect(jsonPath("$.changes[0].name").value("compare.changed"))
+            .andExpect(jsonPath("$.changes[0].action").value("update"))
+            .andExpect(jsonPath("$.changes[0].before.rolloutPercentage").value(100))
+            .andExpect(jsonPath("$.changes[0].after.rolloutPercentage").value(35))
+            .andExpect(jsonPath("$.changes[1].name").value("compare.created"))
+            .andExpect(jsonPath("$.changes[1].action").value("create"))
+            .andExpect(jsonPath("$.changes[1].before").doesNotExist())
+            .andExpect(jsonPath("$.changes[1].after.enabled").value(false))
+            .andExpect(jsonPath("$.changes[2].name").value("compare.same"))
+            .andExpect(jsonPath("$.changes[2].action").value("unchanged"));
+
+        mvc.perform(get("/api/flags/snapshot").header("X-Admin-Token", TOKEN))
+            .andExpect(content().string(originalSnapshot));
+        mvc.perform(get("/api/flags/audit").header("X-Admin-Token", TOKEN))
+            .andExpect(content().string(originalAudit));
+    }
+
+    @Test
+    void comparisonRequiresAdminAndTheImportContract() throws Exception {
+        String body = snapshot(entry("compare.auth", true, 100));
+        mvc.perform(post("/api/flags/snapshot/preview").contentType(MediaType.APPLICATION_JSON).content(body))
+            .andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/flags/snapshot/preview").header("X-Admin-Token", TOKEN)
+                .contentType(MediaType.APPLICATION_JSON).content(snapshot(entry("compare.invalid", true, 101))))
+            .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void importRequiresAdminToken() throws Exception {
         String body = snapshot(entry("snapshot.unauthorized", true, 100));
         mvc.perform(post("/api/flags/snapshot/import")
