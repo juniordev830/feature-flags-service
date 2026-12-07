@@ -268,7 +268,8 @@ public class FlagController {
     }
 
     public record SnapshotChange(String name, String action, SnapshotFlag before, SnapshotFlag after) {}
-    public record SnapshotPreview(int version, java.util.List<SnapshotChange> changes) {}
+    public record SnapshotSummary(long created, long updated, long unchanged) {}
+    public record SnapshotPreview(int version, java.util.List<SnapshotChange> changes, SnapshotSummary summary) {}
 
     /** Compare only the requested names against one consistent in-memory state. */
     @PostMapping("/snapshot/preview")
@@ -286,7 +287,10 @@ public class FlagController {
             return new SnapshotChange(entry.getKey(), action, before,
                     new SnapshotFlag(proposed.enabled(), proposed.rolloutPercentage()));
         }).toList();
-        return new SnapshotPreview(1, changes);
+        long created = changes.stream().filter(change -> "create".equals(change.action())).count();
+        long updated = changes.stream().filter(change -> "update".equals(change.action())).count();
+        return new SnapshotPreview(1, changes,
+                new SnapshotSummary(created, updated, changes.size() - created - updated));
     }
 
     /**

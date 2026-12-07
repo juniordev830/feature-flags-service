@@ -110,6 +110,9 @@ depois para `/snapshot/import`. A prévia lista apenas os nomes propostos,
 em ordem, com `action` (`create`, `update` ou `unchanged`), `before` e
 `after`. Ela não altera o catálogo, não gera evento e não reserva esse
 estado para uma importação posterior.
+A prévia também retorna `summary` com as contagens `created`, `updated` e
+`unchanged`, sempre presentes, inclusive quando forem zero.
+
 Veja a [especificação](docs/specs/001-previa-snapshot.md). Um snapshot inválido é recusado integralmente,
 sem modificar flags. Chaves JSON repetidas em um mesmo objeto, mesmo dentro
 de um snapshot ou de uma atualização em lote, resultam em HTTP 400 em vez de

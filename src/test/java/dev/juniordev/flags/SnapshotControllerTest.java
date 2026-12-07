@@ -95,6 +95,9 @@ class SnapshotControllerTest {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.version").value(1))
             .andExpect(jsonPath("$.changes.length()").value(3))
+            .andExpect(jsonPath("$.summary.created").value(1))
+            .andExpect(jsonPath("$.summary.updated").value(1))
+            .andExpect(jsonPath("$.summary.unchanged").value(1))
             .andExpect(jsonPath("$.changes[0].name").value("compare.changed"))
             .andExpect(jsonPath("$.changes[0].action").value("update"))
             .andExpect(jsonPath("$.changes[0].before.rolloutPercentage").value(100))
@@ -110,6 +113,19 @@ class SnapshotControllerTest {
             .andExpect(content().string(originalSnapshot));
         mvc.perform(get("/api/flags/audit").header("X-Admin-Token", TOKEN))
             .andExpect(content().string(originalAudit));
+    }
+
+    @Test
+    void previewSummaryIncludesZeroCountsForAbsentChanges() throws Exception {
+        set("compare.summary.same", true);
+        mvc.perform(post("/api/flags/snapshot/preview").header("X-Admin-Token", TOKEN)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(snapshot(entry("compare.summary.same", true, 100))))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.changes.length()").value(1))
+            .andExpect(jsonPath("$.summary.created").value(0))
+            .andExpect(jsonPath("$.summary.updated").value(0))
+            .andExpect(jsonPath("$.summary.unchanged").value(1));
     }
 
     @Test
