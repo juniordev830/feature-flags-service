@@ -45,6 +45,31 @@ class FlagAuditLogTest {
     }
 
     @Test
+    void journalIdentityDistinguishesRestartFromRetention() {
+        var original = journal();
+        var id = original.page(0, 10).journalId();
+        assertNotNull(id);
+        for (int i = 0; i < FlagAuditLog.CAPACITY + 1; i++) {
+            original.record("update", List.of("fixture"));
+        }
+        long last = FlagAuditLog.CAPACITY + 1L;
+        assertEquals(2, original.page(0, 1).oldestAvailable());
+        assertEquals(id, original.page(0, 1).journalId());
+        assertEquals(id, original.page(last, 1).journalId());
+
+        var restarted = journal();
+        var newId = restarted.page(0, 1).journalId();
+        assertNotEquals(id, newId);
+        restarted.record("update", List.of("new-fixture"));
+        var oldCursor = restarted.page(last, 1);
+        assertEquals(newId, oldCursor.journalId());
+        assertEquals(last, oldCursor.nextAfter());
+        assertTrue(oldCursor.events().isEmpty());
+        assertEquals(List.of(1L),
+                restarted.page(0, 1).events().stream().map(FlagAuditLog.Event::id).toList());
+    }
+
+    @Test
     void samplesAreSortedAndDeduplicated() {
         var log = journal();
         var event = log.record("bulk-update", List.of("z", "b", "a", "b"));

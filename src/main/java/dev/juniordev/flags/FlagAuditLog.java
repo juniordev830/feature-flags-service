@@ -8,6 +8,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.TreeSet;
+import java.util.UUID;
 
 /**
  * Bounded, in-memory administrative audit journal.
@@ -29,13 +30,14 @@ public final class FlagAuditLog {
     }
 
     public record Page(List<Event> events, long nextAfter, boolean hasMore,
-                long oldestAvailable) {
+                long oldestAvailable, UUID journalId) {
         public Page {
             events = List.copyOf(events);
         }
     }
 
     private final Clock clock;
+    private final UUID journalId = UUID.randomUUID();
     private final ArrayDeque<Event> events = new ArrayDeque<>();
     private long sequence;
 
@@ -89,7 +91,7 @@ public final class FlagAuditLog {
     /**
      * Cursor pagination is stable under retention: a client can advance using
      * nextAfter even when earlier events are evicted. oldestAvailable lets the
-     * client detect a gap and resynchronize its local journal.
+     * client detect a retention gap, and journalId distinguishes instances.
      */
     synchronized Page page(long after, int limit) {
         if (after < 0 || limit < 1 || limit > MAX_PAGE_SIZE)
@@ -106,7 +108,7 @@ public final class FlagAuditLog {
         }
         long nextAfter = selected.isEmpty() ? after : selected.get(selected.size() - 1).id();
         long oldestAvailable = events.isEmpty() ? 0 : events.getFirst().id();
-        return new Page(selected, nextAfter, hasMore, oldestAvailable);
+        return new Page(selected, nextAfter, hasMore, oldestAvailable, journalId);
     }
 
     synchronized int size() {

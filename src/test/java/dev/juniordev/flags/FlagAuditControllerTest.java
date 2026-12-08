@@ -1,5 +1,7 @@
 package dev.juniordev.flags;
 
+import java.util.UUID;
+
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
@@ -193,6 +195,21 @@ class FlagAuditControllerTest {
         String body = history(before, 100).toString();
         assertFalse(body.contains("pseudonymous-visitor-42"));
         assertTrue(history(before, 100).path("events").isEmpty());
+    }
+
+    @Test
+    void auditPagesExposeStableJournalIdentityAndRetainCursorFields() throws Exception {
+        JsonNode before = history(cursor(), 1);
+        String id = before.path("journalId").asText();
+        assertEquals(id, UUID.fromString(id).toString());
+        update("audit.identity.fixture", true);
+        JsonNode after = history(before.path("nextAfter").asLong(), 1);
+
+        assertEquals(id, after.path("journalId").asText());
+        for (String key : new String[] {"events", "nextAfter", "hasMore", "oldestAvailable"}) {
+            assertTrue(after.has(key), key);
+        }
+        assertEquals(id, history(after.path("nextAfter").asLong(), 1).path("journalId").asText());
     }
 
     @Test

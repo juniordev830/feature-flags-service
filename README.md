@@ -183,7 +183,11 @@ ordenados). A página retorna `events`, `nextAfter`, `hasMore` e
 `oldestAvailable`. Para continuar a leitura, envie `nextAfter` como
 `after`. O parâmetro `limit` aceita de 1 a 100; `after` deve ser
 um inteiro não negativo. O campo `oldestAvailable` permite detectar
-lacunas quando eventos antigos já foram descartados.
+lacunas quando eventos antigos já foram descartados. Cada página também
+inclui `journalId`, um UUID da instância do histórico. Guarde-o junto com
+`nextAfter`. Se ele mudar, descarte o cursor antigo e consulte novamente
+com `after=0`. O ID não muda quando registros antigos saem da retenção e não
+recupera o histórico do processo anterior.
 
 **Privacidade e limites:** o histórico nunca armazena token administrativo,
 identificador de sujeito, percentual, payload ou valor da flag. Os nomes
