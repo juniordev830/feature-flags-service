@@ -182,7 +182,7 @@ class SnapshotControllerTest {
     }
 
     @Test
-    void rejectsUnsupportedVersionAndEmptySnapshot() throws Exception {
+    void rejectsUnsupportedVersionAndMissingOrNullFlags() throws Exception {
         String valid = snapshot(entry("snapshot.version", true, 100));
         mvc.perform(post("/api/flags/snapshot/import")
                 .header("X-Admin-Token", TOKEN)
@@ -192,7 +192,12 @@ class SnapshotControllerTest {
         mvc.perform(post("/api/flags/snapshot/import")
                 .header("X-Admin-Token", TOKEN)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"version\":1,\"flags\":{}}"))
+                .content("{\"version\":1,\"flags\":null}"))
+            .andExpect(status().isBadRequest());
+        mvc.perform(post("/api/flags/snapshot/validate")
+                .header("X-Admin-Token", TOKEN)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"version\":1}"))
             .andExpect(status().isBadRequest());
         mvc.perform(post("/api/flags/snapshot/validate")
                 .header("X-Admin-Token", TOKEN)

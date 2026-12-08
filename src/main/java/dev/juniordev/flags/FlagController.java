@@ -240,8 +240,8 @@ public class FlagController {
     private TreeMap<String, Configuration> validateSnapshot(SnapshotImportRequest request) {
         if (request == null || request.version() == null || request.version() != 1)
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unsupported snapshot version");
-        if (request.flags() == null || request.flags().isEmpty() || request.flags().size() > 500)
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Provide 1..500 snapshot flags");
+        if (request.flags() == null || request.flags().size() > 500)
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Provide a snapshot flags object with at most 500 entries");
         var validated = new TreeMap<String, Configuration>();
         request.flags().forEach((name, value) -> {
             if (name == null || !NAME.matcher(name).matches() ||
@@ -303,8 +303,10 @@ public class FlagController {
             @RequestBody SnapshotImportRequest request) {
         requireAdminToken(supplied);
         var validated = validateSnapshot(request);
-        flags.putAll(validated);
-        audit.record("snapshot-import", validated.keySet());
+        if (!validated.isEmpty()) {
+            flags.putAll(validated);
+            audit.record("snapshot-import", validated.keySet());
+        }
         return new SnapshotImportResult(1, validated.size(), java.util.List.copyOf(validated.keySet()));
     }
 
