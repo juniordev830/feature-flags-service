@@ -117,8 +117,11 @@ Veja a [especificação](docs/specs/001-previa-snapshot.md). Um snapshot inváli
 sem modificar flags. Chaves JSON repetidas em um mesmo objeto, mesmo dentro
 de um snapshot ou de uma atualização em lote, resultam em HTTP 400 em vez de
 sobrescrever silenciosamente o valor anterior.
-A importação aceita entre 1 e 500 flags; nomes
-devem obedecer ao padrão da API, e percentuais precisam estar entre 0 e 100.
+A importação aceita até 500 flags. Se um catálogo vazio exportar `"flags": {}`,
+o mesmo documento pode ser validado, pré-visualizado e importado. Nesse caso,
+a importação não muda configurações nem gera evento; `flags` ausente ou nulo
+continua inválido. Os nomes devem obedecer ao padrão da API, e percentuais
+precisam estar entre 0 e 100.
 
 **Importante:** a importação é um *merge*, não uma restauração destrutiva.
 Ela valida todos os itens antes de escrever. Cada atualização em lote ou por
