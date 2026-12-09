@@ -113,6 +113,13 @@ estado para uma importação posterior.
 A prévia também retorna `summary` com as contagens `created`, `updated` e
 `unchanged`, sempre presentes, inclusive quando forem zero.
 
+Para confirmar só o estado que foi revisado, copie o cabeçalho
+`X-Snapshot-Revision` da resposta da prévia e envie-o com o mesmo JSON ao
+importador. Se uma operação administrativa registrou uma mutação desde a
+prévia, a importação retorna HTTP 412 sem alterar flags ou auditoria; gere
+uma nova prévia. A revisão é opaca, por processo, e não vincula o corpo do
+pedido. Sem esse cabeçalho, os importadores atuais continuam funcionando.
+
 Veja a [especificação](docs/specs/001-previa-snapshot.md). Um snapshot inválido é recusado integralmente,
 sem modificar flags. Chaves JSON repetidas em um mesmo objeto, mesmo dentro
 de um snapshot ou de uma atualização em lote, resultam em HTTP 400 em vez de

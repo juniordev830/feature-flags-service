@@ -2,12 +2,15 @@ package dev.juniordev.flags;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.UUID;
 import java.util.regex.Pattern;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -20,6 +23,13 @@ public class FlagController {
     // Releasing it publishes a complete update and its event as one in-memory operation.
     private final Map<String, Configuration> flags = new HashMap<>();
     private final FlagAuditLog audit = new FlagAuditLog();
+    private static final String SNAPSHOT_REVISION_HEADER = "X-Snapshot-Revision";
+    private String snapshotRevision = UUID.randomUUID().toString();
+
+    private void recordMutation(String operation, Collection<String> names) {
+        audit.record(operation, names);
+        snapshotRevision = UUID.randomUUID().toString();
+    }
     @Value("${feature.flags.admin-token:}") private String adminToken;
 
     private void validateName(String name) {
@@ -76,7 +86,7 @@ public class FlagController {
         });
         validated.forEach((name, enabled) -> flags.compute(name,
                 (key, existing) -> new Configuration(enabled, existing == null ? 100 : existing.rolloutPercentage())));
-        audit.record("bulk-update", validated.keySet());
+        recordMutation("bulk-update", validated.keySet());
         return validated;
     }
 
@@ -90,7 +100,7 @@ public class FlagController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "enabled required");
         flags.compute(name, (key, existing) -> new Configuration(
                 update.enabled(), existing == null ? 100 : existing.rolloutPercentage()));
-        audit.record("update", java.util.List.of(name));
+        recordMutation("update", java.util.List.of(name));
         return new FlagValue(name, update.enabled());
     }
 
@@ -208,7 +218,7 @@ public class FlagController {
                 (key, existing) -> new Configuration(existing.enabled(), update.percentage()));
         if (config == null)
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Flag is not configured");
-        audit.record("rollout-update", java.util.List.of(name));
+        recordMutation("rollout-update", java.util.List.of(name));
         return new RolloutValue(name, config.rolloutPercentage());
     }
 
@@ -273,6 +283,13 @@ public class FlagController {
 
     /** Compare only the requested names against one consistent in-memory state. */
     @PostMapping("/snapshot/preview")
+    public synchronized ResponseEntity<SnapshotPreview> compareSnapshotHttp(
+            @RequestHeader(value = "X-Admin-Token", required = false) String supplied,
+            @RequestBody SnapshotImportRequest request) {
+        SnapshotPreview preview = compareSnapshot(supplied, request);
+        return ResponseEntity.ok().header(SNAPSHOT_REVISION_HEADER, snapshotRevision).body(preview);
+    }
+
     public synchronized SnapshotPreview compareSnapshot(
             @RequestHeader(value = "X-Admin-Token", required = false) String supplied,
             @RequestBody SnapshotImportRequest request) {
@@ -297,15 +314,22 @@ public class FlagController {
      * Merge a validated snapshot. Readers see only the complete state before or
      * after the merge in this process.
      */
+    public synchronized SnapshotImportResult importSnapshot(String supplied, SnapshotImportRequest request) {
+        return importSnapshotHttp(supplied, request, null);
+    }
+
     @PostMapping("/snapshot/import")
-    public synchronized SnapshotImportResult importSnapshot(
+    public synchronized SnapshotImportResult importSnapshotHttp(
             @RequestHeader(value = "X-Admin-Token", required = false) String supplied,
-            @RequestBody SnapshotImportRequest request) {
+            @RequestBody SnapshotImportRequest request,
+            @RequestHeader(value = SNAPSHOT_REVISION_HEADER, required = false) String expectedRevision) {
         requireAdminToken(supplied);
+        if (expectedRevision != null && !snapshotRevision.equals(expectedRevision))
+            throw new ResponseStatusException(HttpStatus.PRECONDITION_FAILED, "Snapshot preview is stale");
         var validated = validateSnapshot(request);
         if (!validated.isEmpty()) {
             flags.putAll(validated);
-            audit.record("snapshot-import", validated.keySet());
+            recordMutation("snapshot-import", validated.keySet());
         }
         return new SnapshotImportResult(1, validated.size(), java.util.List.copyOf(validated.keySet()));
     }
@@ -342,6 +366,6 @@ public class FlagController {
         validateName(name);
         requireAdminToken(supplied);
         if (flags.remove(name) != null)
-            audit.record("delete", java.util.List.of(name));
+            recordMutation("delete", java.util.List.of(name));
     }
 }
