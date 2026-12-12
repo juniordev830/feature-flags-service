@@ -88,4 +88,26 @@ class RolloutControllerTest {
         mvc.perform(get("/api/flags/valid.demo/evaluate").param("subject", "x".repeat(257)))
             .andExpect(status().isBadRequest());
     }
+
+    @Test
+    void rejectsFractionalPercentagesWithoutChangingRolloutOrSnapshot() throws Exception {
+        mvc.perform(put("/api/flags/fractional.demo").header("X-Admin-Token", TOKEN)
+                .contentType("application/json").content("{\"enabled\":true}"))
+            .andExpect(status().isOk());
+        mvc.perform(put("/api/flags/fractional.demo/rollout").header("X-Admin-Token", TOKEN)
+                .contentType("application/json").content("{\"percentage\":25.9}"))
+            .andExpect(status().isBadRequest());
+        mvc.perform(post("/api/flags/snapshot/import").header("X-Admin-Token", TOKEN)
+                .contentType("application/json").content("""
+                    {"version":1,"flags":{"fractional.demo":{"enabled":false,"rolloutPercentage":25.9}}}
+                    """))
+            .andExpect(status().isBadRequest());
+
+        mvc.perform(get("/api/flags/fractional.demo/rollout").header("X-Admin-Token", TOKEN))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.percentage").value(100));
+        mvc.perform(get("/api/flags/fractional.demo"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.enabled").value(true));
+    }
 }
