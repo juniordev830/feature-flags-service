@@ -92,6 +92,7 @@ entre ambientes, mantendo o controle de acesso administrativo.
 | Método | Rota | Comportamento |
 | --- | --- | --- |
 | GET | `/api/flags/snapshot` | Exporta as flags explicitamente configuradas, incluindo `enabled` e `rolloutPercentage`. |
+| GET | `/api/flags/snapshot/page` | Exporta até 500 flags por página, em partes no formato de importação. |
 | POST | `/api/flags/snapshot/validate` | Valida o snapshot e lista as flags que seriam atualizadas, sem gravar. |
 | POST | `/api/flags/snapshot/preview` | Compara os valores atuais e propostos sem aplicar alterações. |
 | POST | `/api/flags/snapshot/import` | Mescla as configurações validadas com as existentes. Não remove flags omitidas. |
@@ -133,6 +134,30 @@ o mesmo documento pode ser validado, pré-visualizado e importado. Nesse caso,
 a importação não muda configurações nem gera evento; `flags` ausente ou nulo
 continua inválido. Os nomes devem obedecer ao padrão da API, e percentuais
 precisam estar entre 0 e 100.
+
+### Backup com mais de 500 flags
+
+1. Na origem, consulte `GET /api/flags/snapshot/page` sem parâmetros e
+   guarde o JSON e o cabeçalho `X-Snapshot-Revision`. Cada JSON já está no
+   formato de importação, com até 500 flags ordenadas pelo nome.
+2. Se a resposta trouxer `X-Snapshot-Next-After`, envie esse valor como
+   `?after=...` e repita o mesmo `X-Snapshot-Revision` no cabeçalho da próxima
+   requisição. A página sem cursor é a última. Se a origem mudar ou reiniciar,
+   a continuação retorna HTTP 412: descarte as partes dessa tentativa e
+   recomece. Não misture partes de exportações diferentes.
+3. Reúna e valide todas as partes com `/snapshot/validate` no destino antes
+   de escrever qualquer uma. Para reproduzir exatamente a origem, use um
+   destino vazio: a importação preserva flags que não aparecem nas partes.
+4. Importe cada parte separadamente. Para proteger a revisão do destino,
+   faça uma prévia nova de cada parte imediatamente antes de importá-la,
+   usando somente a revisão retornada pelo **destino** nessa prévia. Não
+   reutilize a revisão da origem, nem a da parte anterior, para importar.
+
+Cada importação valida e grava **uma parte** de forma atômica, não o
+backup inteiro. Se uma parte falhar, as anteriores continuam gravadas.
+Use um destino sem alterações concorrentes durante a restauração e confira
+as flags ao terminar. A exportação sem paginação continua disponível, mas
+se tiver mais de 500 entradas não será aceitada como uma única importação.
 
 **Importante:** a importação é um *merge*, não uma restauração destrutiva.
 Ela valida todos os itens antes de escrever. Cada atualização em lote ou por
