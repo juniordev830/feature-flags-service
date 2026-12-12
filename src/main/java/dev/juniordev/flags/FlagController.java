@@ -3,8 +3,8 @@ package dev.juniordev.flags;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.Collection;
-import java.util.HashMap;
 import java.util.Map;
+import java.util.NavigableMap;
 import java.util.TreeMap;
 import java.util.UUID;
 import java.util.regex.Pattern;
@@ -21,8 +21,10 @@ public class FlagController {
     private record Configuration(boolean enabled, int rolloutPercentage) {}
     // Endpoints that read or mutate the registry or its audit journal share this monitor.
     // Releasing it publishes a complete update and its event as one in-memory operation.
-    private final Map<String, Configuration> flags = new HashMap<>();
+    private final NavigableMap<String, Configuration> flags = new TreeMap<>();
     private final FlagAuditLog audit = new FlagAuditLog();
+    private static final int MAX_SNAPSHOT_FLAGS = 500;
+    private static final String SNAPSHOT_NEXT_AFTER_HEADER = "X-Snapshot-Next-After";
     private static final String SNAPSHOT_REVISION_HEADER = "X-Snapshot-Revision";
     private String snapshotRevision = UUID.randomUUID().toString();
 
@@ -243,6 +245,34 @@ public class FlagController {
         return new SnapshotExport(1, result);
     }
 
+    /** Export one directly importable part from a consistent source revision. */
+    @GetMapping("/snapshot/page")
+    public synchronized ResponseEntity<SnapshotExport> exportSnapshotPage(
+            @RequestHeader(value = "X-Admin-Token", required = false) String supplied,
+            @RequestHeader(value = SNAPSHOT_REVISION_HEADER, required = false) String expectedRevision,
+            @RequestParam(name = "after", required = false) String after) {
+        requireAdminToken(supplied);
+        if (after != null) {
+            validateName(after);
+            if (expectedRevision == null || expectedRevision.isBlank())
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Snapshot revision is required to continue");
+        }
+        if (expectedRevision != null && !snapshotRevision.equals(expectedRevision))
+            throw new ResponseStatusException(HttpStatus.PRECONDITION_FAILED, "Snapshot export is stale");
+
+        var remaining = (after == null ? flags : flags.tailMap(after, false)).entrySet().iterator();
+        var page = new TreeMap<String, SnapshotFlag>();
+        while (page.size() < MAX_SNAPSHOT_FLAGS && remaining.hasNext()) {
+            var entry = remaining.next();
+            var config = entry.getValue();
+            page.put(entry.getKey(), new SnapshotFlag(config.enabled(), config.rolloutPercentage()));
+        }
+        var response = ResponseEntity.ok().header(SNAPSHOT_REVISION_HEADER, snapshotRevision);
+        if (remaining.hasNext())
+            response.header(SNAPSHOT_NEXT_AFTER_HEADER, page.lastKey());
+        return response.body(new SnapshotExport(1, page));
+    }
+
     /**
      * Validate the complete snapshot before modifying any configuration.
      * A maximum of 500 flags prevents accidental unbounded administrative imports.
@@ -250,8 +280,8 @@ public class FlagController {
     private TreeMap<String, Configuration> validateSnapshot(SnapshotImportRequest request) {
         if (request == null || request.version() == null || request.version() != 1)
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unsupported snapshot version");
-        if (request.flags() == null || request.flags().size() > 500)
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Provide a snapshot flags object with at most 500 entries");
+        if (request.flags() == null || request.flags().size() > MAX_SNAPSHOT_FLAGS)
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Provide a snapshot flags object with at most " + MAX_SNAPSHOT_FLAGS + " entries");
         var validated = new TreeMap<String, Configuration>();
         request.flags().forEach((name, value) -> {
             if (name == null || !NAME.matcher(name).matches() ||
