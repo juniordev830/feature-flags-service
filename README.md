@@ -57,6 +57,10 @@ curl -s 'http://127.0.0.1:8080/api/flags/minha.flag/evaluate?subject=cliente-123
 
 O mesmo par `nome + subject` sempre cai no mesmo grupo por hash SHA-256. `percentage: 0` desliga o acesso de todos; `100` inclui todos **se** a flag estiver ligada. O booleano principal é um *kill switch*: quando `enabled: false`, a avaliação sempre é falsa. `GET /api/flags/{nome}` continua retornando apenas esse booleano principal, sem calcular o percentual. Os métodos `PUT` e `POST /bulk` preservam um percentual já configurado. `DELETE` descarta também o percentual da flag.
 
+Percentuais devem ser números inteiros de 0 a 100, inclusive. Valores
+decimais como `25.9` retornam HTTP 400, sem truncar nem aplicar a alteração,
+tanto na configuração direta quanto nos snapshots.
+
 Este algoritmo é para distribuição gradual de funcionalidades, **não** para autenticação, autorização, dados sensíveis ou autorização de pagamentos. O campo `subject` deve ser um identificador pseudônimo e estável, não CPF, e-mail ou outro dado pessoal. A leitura da avaliação não registra identificadores e o serviço permanece restrito a `localhost`.
 
 ## Testes
