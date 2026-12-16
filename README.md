@@ -10,8 +10,11 @@ API Spring Boot para habilitar e desabilitar feature flags em memória. O padrã
 
 ## Como executar
 
+Pré-requisitos: JDK 17 ou superior, Maven, Python 3 (para gerar o token
+local) e curl (para os exemplos).
+
 ```bash
-export FEATURE_FLAGS_ADMIN_TOKEN="$(python -c 'import secrets;print(secrets.token_urlsafe(40))')"
+export FEATURE_FLAGS_ADMIN_TOKEN="$(python3 -c 'import secrets;print(secrets.token_urlsafe(40))')"
 mvn spring-boot:run
 ```
 
@@ -28,6 +31,8 @@ Por padrão, o serviço escuta somente em `127.0.0.1:8080`.
 | PUT | `/api/flags/{nome}/rollout` | `X-Admin-Token` | Define `{"percentage": 0..100}` para uma flag já criada. |
 | GET | `/api/flags/{nome}/rollout` | `X-Admin-Token` | Lê o percentual configurado (padrão 100). |
 | GET | `/api/flags/{nome}/evaluate?subject=...` | Não | Avalia se a flag está habilitada para um identificador estável de sujeito (1 a 256 caracteres). |
+| POST | `/api/flags/evaluate` | Não | Avalia até 100 flags nomeadas para um único sujeito. |
+| POST | `/api/flags/bulk` | `X-Admin-Token` | Configura de 1 a 100 flags em lote, sem perder seus percentuais de rollout. |
 
 As rotas administrativas exigem token de pelo menos 32 caracteres, definido em `FEATURE_FLAGS_ADMIN_TOKEN`. Sem configuração válida, retornam HTTP 503; token ausente ou incorreto retorna HTTP 401.
 
@@ -49,8 +54,8 @@ curl -i -X DELETE http://127.0.0.1:8080/api/flags/minha.flag \
 Depois de criar a flag com `PUT /api/flags/{nome}`, configure uma liberação parcial:
 
 ```bash
-curl -s -X PUT http://127.0.0.1:8080/api/flags/minha.flag/rollout \\
-  -H "X-Admin-Token: $FEATURE_FLAGS_ADMIN_TOKEN" \\
+curl -s -X PUT http://127.0.0.1:8080/api/flags/minha.flag/rollout \
+  -H "X-Admin-Token: $FEATURE_FLAGS_ADMIN_TOKEN" \
   -H "Content-Type: application/json" -d '{"percentage":25}'
 curl -s 'http://127.0.0.1:8080/api/flags/minha.flag/evaluate?subject=cliente-123'
 ```
@@ -168,6 +173,30 @@ Não use feature flags para decisões de autorização ou controle de acesso.
 O endpoint `POST /api/flags/bulk` aceita de 1 a 100 alterações por requisição,
 para limitar a carga acidental.
 
+
+## Avaliação em lote para um sujeito
+
+No servidor local de teste, configure duas flags fictícias numa só requisição.
+A consulta seguinte avalia **somente** os nomes informados, inclusive uma flag
+que nunca foi criada. Flags novas usam rollout de 100%; flags já existentes
+mantêm o percentual anterior. Execute em uma instância de teste recém-iniciada
+para obter o resultado mostrado.
+
+```bash
+curl -fsS -X POST http://127.0.0.1:8080/api/flags/bulk \
+  -H "X-Admin-Token: $FEATURE_FLAGS_ADMIN_TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"demo.checkout":true,"demo.search":false}'
+printf '\n'
+curl -fsS -X POST http://127.0.0.1:8080/api/flags/evaluate \
+  -H 'Content-Type: application/json' \
+  -d '{"subject":"teste-123","names":["demo.checkout","demo.search","demo.ausente"]}'
+printf '\n'
+```
+
+Na segunda chamada, espere
+`{"demo.ausente":false,"demo.checkout":true,"demo.search":false}`.
+Use a matriz abaixo quando precisar comparar mais de um sujeito.
 
 ## Avaliação de coortes em matriz
 
