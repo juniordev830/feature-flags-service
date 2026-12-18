@@ -4,6 +4,32 @@
 
 API Spring Boot para habilitar e desabilitar feature flags em memória. O padrão para flags desconhecidas é **false**.
 
+## Mapa da arquitetura
+
+<!-- mapa-arquitetura: referencia-2026-12-17 -->
+
+O [controlador Spring](src/main/java/dev/juniordev/flags/FlagController.java) separa a leitura das operações administrativas. O estado fica em memória. A política de rollout usa uma chave estável para a avaliação gradual; não é um sorteio por requisição.
+
+```mermaid
+flowchart TD
+  subgraph MAPA["Fluxo do projeto"]
+    A("Cliente HTTP<br/>API de flags")
+    B("Rotas de leitura e administração<br/>FlagController.java")
+    C("Flags e configurações<br/>memória do processo")
+    D("Inclusão gradual<br/>RolloutPolicy.java")
+    E("Histórico de alterações<br/>FlagAuditLog.java")
+    A -->|"envia consulta ou alteração a"| B
+    B -->|"lê e altera"| C
+    B -->|"avalia inclusão com"| D
+    B -->|"registra alterações em"| E
+  end
+  classDef card fill:#f1f3ff,stroke:#8b80ad,color:#222440
+  classDef output fill:#e6f4ea,stroke:#82a993,color:#20362b
+  class A,B,C,D card
+  class E output
+  style MAPA fill:#e4e8fb,stroke:#9b8cba,color:#232642
+```
+
 ## Estado
 
 **MVP funcional / projeto inicial de portfólio.** Não é um produto pronto para produção.
