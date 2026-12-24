@@ -14,6 +14,7 @@ jobs:
           distribution: temurin
           java-version: '17'
           cache: maven
+      - run: python3 -m unittest discover -s tests -v
       - run: mvn -B -ntp package
       - name: Verify packaged local service and reproducibility
         run: |
@@ -22,3 +23,14 @@ jobs:
           cmp "$RUNNER_TEMP/first.jar" target/feature-flags-service-0.1.0.jar
           sha256sum target/feature-flags-service-0.1.0.jar
           python3 scripts/smoke-package.py target/feature-flags-service-0.1.0.jar
+          python3 scripts/inventory-runtime.py "$RUNNER_TEMP/first.jar" "$RUNNER_TEMP/first-notices.zip"
+          # Use the same filename so the manifest describes the same artifact.
+          mkdir "$RUNNER_TEMP/rebuild"
+          cp target/feature-flags-service-0.1.0.jar "$RUNNER_TEMP/rebuild/first.jar"
+          python3 scripts/inventory-runtime.py "$RUNNER_TEMP/rebuild/first.jar" "$RUNNER_TEMP/second-notices.zip"
+          cmp "$RUNNER_TEMP/first-notices.zip" "$RUNNER_TEMP/second-notices.zip"
+          sha256sum "$RUNNER_TEMP/first-notices.zip"
+          python3 -m zipfile -t "$RUNNER_TEMP/first-notices.zip"
+          python3 -m zipfile -e "$RUNNER_TEMP/first-notices.zip" "$RUNNER_TEMP/runtime-notices"
+          (cd "$RUNNER_TEMP/runtime-notices" && sha256sum -c SHA256SUMS)
+          mvn -B -ntp dependency:list -DincludeScope=runtime
