@@ -97,4 +97,69 @@ class FlagControllerTest {
             .andExpect(jsonPath("$['bulk.duplicate']").doesNotExist())
             .andExpect(jsonPath("$['bulk.untouched']").doesNotExist());
     }
+
+    @Test
+    void rejectsTrailingJsonWithoutMutatingFlags() throws Exception {
+        mvc.perform(put("/api/flags/trailing.demo").header("X-Admin-Token", TOKEN)
+                .contentType("application/json")
+                .content("{\"enabled\":true} {\"enabled\":false}"))
+            .andExpect(status().isBadRequest());
+        mvc.perform(get("/api/flags").header("X-Admin-Token", TOKEN))
+            .andExpect(jsonPath("$['trailing.demo']").doesNotExist());
+    }
+
+    @Test
+    void rejectsTrailingJsonInBulkAndSnapshotWithoutPartialMutation() throws Exception {
+        mvc.perform(post("/api/flags/bulk").header("X-Admin-Token", TOKEN)
+                .contentType("application/json")
+                .content("{\"trailing.bulk\":true} null"))
+            .andExpect(status().isBadRequest());
+        mvc.perform(post("/api/flags/snapshot/import").header("X-Admin-Token", TOKEN)
+                .contentType("application/json")
+                .content("{\"version\":1,\"flags\":{\"trailing.snapshot\":{\"enabled\":true,\"rolloutPercentage\":100}}} []"))
+            .andExpect(status().isBadRequest());
+        mvc.perform(get("/api/flags").header("X-Admin-Token", TOKEN))
+            .andExpect(jsonPath("$['trailing.bulk']").doesNotExist())
+            .andExpect(jsonPath("$['trailing.snapshot']").doesNotExist());
+    }
+
+    @Test
+    void rejectsNonBooleanJsonScalarsWithoutMutatingFlags() throws Exception {
+        for (String malformed : new String[]{"1", "0", "\"true\"", "\"false\""}) {
+            mvc.perform(put("/api/flags/coercion.demo").header("X-Admin-Token", TOKEN)
+                    .contentType("application/json")
+                    .content("{\"enabled\":" + malformed + "}"))
+                .andExpect(status().isBadRequest());
+            mvc.perform(post("/api/flags/bulk").header("X-Admin-Token", TOKEN)
+                    .contentType("application/json")
+                    .content("{\"coercion.bulk\":" + malformed + "}"))
+                .andExpect(status().isBadRequest());
+            mvc.perform(post("/api/flags/snapshot/import").header("X-Admin-Token", TOKEN)
+                    .contentType("application/json")
+                    .content("{\"version\":1,\"flags\":{\"coercion.snapshot\":{\"enabled\":" + malformed
+                            + ",\"rolloutPercentage\":100}}}"))
+                .andExpect(status().isBadRequest());
+        }
+        mvc.perform(get("/api/flags").header("X-Admin-Token", TOKEN))
+            .andExpect(jsonPath("$['coercion.demo']").doesNotExist())
+            .andExpect(jsonPath("$['coercion.bulk']").doesNotExist())
+            .andExpect(jsonPath("$['coercion.snapshot']").doesNotExist());
+    }
+
+    @Test
+    void rejectsQuotedPercentagesAndSnapshotVersions() throws Exception {
+        mvc.perform(put("/api/flags/quoted.demo").header("X-Admin-Token", TOKEN)
+                .contentType("application/json").content("{\"enabled\":true}"))
+            .andExpect(status().isOk());
+        mvc.perform(put("/api/flags/quoted.demo/rollout").header("X-Admin-Token", TOKEN)
+                .contentType("application/json").content("{\"percentage\":\"25\"}"))
+            .andExpect(status().isBadRequest());
+        mvc.perform(post("/api/flags/snapshot/import").header("X-Admin-Token", TOKEN)
+                .contentType("application/json")
+                .content("{\"version\":\"1\",\"flags\":{\"quoted.demo\":{\"enabled\":false,\"rolloutPercentage\":20}}}"))
+            .andExpect(status().isBadRequest());
+        mvc.perform(get("/api/flags/quoted.demo")).andExpect(jsonPath("$.enabled").value(true));
+        mvc.perform(get("/api/flags/quoted.demo/rollout").header("X-Admin-Token", TOKEN))
+            .andExpect(jsonPath("$.percentage").value(100));
+    }
 }

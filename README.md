@@ -90,7 +90,10 @@ O mesmo par `nome + subject` sempre cai no mesmo grupo por hash SHA-256. `percen
 
 Percentuais devem ser números inteiros de 0 a 100, inclusive. Valores
 decimais como `25.9` retornam HTTP 400, sem truncar nem aplicar a alteração,
-tanto na configuração direta quanto nos snapshots.
+tanto na configuração direta quanto nos snapshots. O JSON deve usar booleanos
+reais (`true`, `false`) e inteiros reais (`25`, não `"25"`); valores como
+`1` no campo `enabled` ou `"true"` são rejeitados com HTTP 400.
+Documentos JSON concatenados também são recusados, sem alterações parciais.
 
 Este algoritmo é para distribuição gradual de funcionalidades, **não** para autenticação, autorização, dados sensíveis ou autorização de pagamentos. O campo `subject` deve ser um identificador pseudônimo e estável, não CPF, e-mail ou outro dado pessoal. A leitura da avaliação não registra identificadores e o serviço permanece restrito a `localhost`.
 
