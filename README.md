@@ -83,7 +83,9 @@ textos de licença/avisos originais e `SHA256SUMS`. Não inclui flags, token,
 logs nem código executável. O inventário não substitui os avisos internos
 do JAR; preserve-os junto ao binário. A ausência de texto de licença em
 uma biblioteca exige revisão (`review-required`), e a presença do texto
-não certifica o direito de redistribuição. Consulte também
+não certifica o direito de redistribuição. O ZIP pode incluir complementos
+verificados de versões precisas de JSpecify e Logback; veja as
+[origens e pendências de direitos](docs/runtime-notices/SOURCES.md). Consulte também
 `mvn dependency:list -DincludeScope=runtime` para identificar dependências
 sem metadados Maven internos e audite as versões exatas antes da entrega.
 A compilação fixa Tomcat 11.0.30 e SnakeYAML 2.7; o CI confere as versões dos JARs de execução, não apenas o POM. Consulte [avisos Tomcat](https://tomcat.apache.org/security-11.html#Fixed_in_Apache_Tomcat_11.0.30) e [histórico SnakeYAML](https://github.com/snakeyaml/snakeyaml/blob/master/src/changes/changes.xml). A atualização não certifica ausência de outras vulnerabilidades.
@@ -168,6 +170,21 @@ existentes e exclusões continuam disponíveis; validação e prévia de
 snapshot também verificam o limite. Backups com mais de 500 flags devem
 usar páginas e revisão consistente. Esse limite não é uma garantia de
 proteção contra todo consumo de recursos.
+
+### Medição local reproduzível
+
+```bash
+python3 scripts/benchmark-package.py target/feature-flags-service-0.1.0.jar
+```
+
+O benchmark usa 100, 1.000 e 10.000 flags fictícias em processo Java isolado
+com heap de 128–512 MiB. Mede inicialização, escrita em lotes de 100,
+leitura, listagem, avaliação de 1.000 decisões (rollout de 50%) e uma página
+de snapshot. Cada leitura usa 3 aquecimentos e 30 amostras seriais, com p50,
+p95 pelo método nearest-rank e máximo em milissegundos, incluindo
+HTTP loopback e decodificação JSON. O CI registra medidas do JAR real na
+saída do job. Não é teste de carga concorrente, SLA ou garantia para outras
+máquinas. Não utiliza dados, tokens ou serviços externos.
 
 ## Evolução planejada
 

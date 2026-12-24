@@ -59,6 +59,33 @@ class RuntimeInventoryTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             inventory.assert_security_versions(records[:-1])
 
+    def test_supplements_are_version_specific_and_do_not_clear_review(self):
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            path = root / "service.jar"
+            payload = jar([("other.txt", b"no embedded license")])
+            path.write_bytes(jar([
+                ("BOOT-INF/lib/jspecify-1.0.1.jar", payload),
+                ("BOOT-INF/lib/jspecify-1.0.2.jar", payload),
+                ("BOOT-INF/lib/logback-core-1.5.38.jar", payload),
+                ("BOOT-INF/lib/logback-classic-1.5.38.jar", payload),
+            ]))
+            output = root / "one.zip"
+            manifest = inventory.package(path, output)
+            records = {record["jar"]: record for record in manifest["runtime"]}
+            self.assertTrue(all(record["license_status"] == "review-required"
+                                for record in records.values()))
+            self.assertEqual(len(records["jspecify-1.0.1.jar"]["supplemental_notices"]), 1)
+            self.assertNotIn("supplemental_notices", records["jspecify-1.0.2.jar"])
+            self.assertEqual(len(records["logback-core-1.5.38.jar"]["supplemental_notices"]), 2)
+            self.assertEqual(len(records["logback-classic-1.5.38.jar"]["supplemental_notices"]), 2)
+            with zipfile.ZipFile(output) as archive:
+                self.assertIn("upstream/SOURCES.md", archive.namelist())
+                for record in records.values():
+                    for name in record.get("supplemental_notices", []):
+                        self.assertIn(name, archive.namelist())
+                        self.assertIn(name, archive.read("SHA256SUMS").decode())
+
     def test_output_deterministic_and_does_not_overwrite(self):
         with tempfile.TemporaryDirectory() as work:
             root = Path(work)

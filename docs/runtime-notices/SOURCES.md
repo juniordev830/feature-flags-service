@@ -1,0 +1,8 @@
+# Complementos de avisos de execução
+
+Textos originais verificados nos commits upstream:
+
+- JSpecify 1.0.1, Apache-2.0: [LICENSE](https://github.com/jspecify/jspecify/blob/ce9bec0b8895f424d999d31e3a1bd33694ee4c0c/LICENSE), blob `d645695673349e3947e8e5ae42332d0ac3164cd7`. O código upstream atribui copyright aos JSpecify Authors; o arquivo de licença não contém o texto de atribuição de cada arquivo.
+- Logback 1.5.38: [LICENSE.txt](https://github.com/qos-ch/logback/blob/d04984a41fce42977466f45a2f076f0ee5cc4207/LICENSE.txt), blob `55db596024ff8936b274fd0e12197dd116af0472`; os avisos dos módulos [core](https://github.com/qos-ch/logback/blob/d04984a41fce42977466f45a2f076f0ee5cc4207/logback-core/LICENSE.txt) e [classic](https://github.com/qos-ch/logback/blob/d04984a41fce42977466f45a2f076f0ee5cc4207/logback-classic/LICENSE.txt) são byte a byte idênticos. O [POM](https://github.com/qos-ch/logback/blob/d04984a41fce42977466f45a2f076f0ee5cc4207/pom.xml) declara EPL-2.0 ou LGPL-2.1-only. São declarações, não o texto integral de uma das duas licenças.
+
+O ZIP registra esses complementos separadamente, somente quando a versão do nome do JAR coincide; nenhuma biblioteca passa automaticamente de `review-required` para licenciada. Antes de redistribuir, verifique identidade do artefato e preserve avisos, acrescente texto integral/atribuições e cumpra obrigações de código-fonte aplicáveis à licença escolhida para Logback. Consulte [EPL-2.0](https://www.eclipse.org/legal/epl-2.0/) e [LGPL-2.1](https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html). Ainda falta confirmar aviso exato de SnakeYAML 2.7, além das demais obrigações específicas. Não é autorização de distribuição.
