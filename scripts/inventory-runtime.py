@@ -91,18 +91,35 @@ SUPPLEMENTS = {
         ("jspecify-1.0.1-LICENSE.txt", "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"),),
     "logback-classic-1.5.38.jar": (
         ("logback-1.5.38-LICENSE-declaration.txt", "f1eedf4f2cb9e901d6ae549a06d0c20dcde0136d37e38b50adaf51d4673f66d2"),
-        ("logback-1.5.38-module-LICENSE.txt", "9224b901579a551596e2a6f0b3488ce833f557bd1c83179858081a0f16a19209")),
+        ("logback-1.5.38-module-LICENSE.txt", "9224b901579a551596e2a6f0b3488ce833f557bd1c83179858081a0f16a19209"),
+        ("epl-2.0.txt", "61616a4066701bc7888ad910de1633dbc55eb4d4d30d930feef55afb9492e33c")),
     "logback-core-1.5.38.jar": (
         ("logback-1.5.38-LICENSE-declaration.txt", "f1eedf4f2cb9e901d6ae549a06d0c20dcde0136d37e38b50adaf51d4673f66d2"),
-        ("logback-1.5.38-module-LICENSE.txt", "9224b901579a551596e2a6f0b3488ce833f557bd1c83179858081a0f16a19209")),
+        ("logback-1.5.38-module-LICENSE.txt", "9224b901579a551596e2a6f0b3488ce833f557bd1c83179858081a0f16a19209"),
+        ("epl-2.0.txt", "61616a4066701bc7888ad910de1633dbc55eb4d4d30d930feef55afb9492e33c")),
 }
+
+
+def runtime_lock():
+    path = Path(__file__).resolve().parents[1] / "docs/runtime-notices/runtime-lock.json"
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def assert_runtime_lock(records):
+    expected = runtime_lock()["runtime"]
+    actual = {record["jar"]: record["sha256"] for record in records}
+    if actual != expected or len(actual) != len(records):
+        raise ValueError("runtime inventory differs from audited artifact hashes; review dependencies")
 
 
 def upstream_supplements(records):
     docs = Path(__file__).resolve().parents[1] / "docs" / "runtime-notices"
     supplements = {}
+    locked = runtime_lock()["runtime"]
     for record in records:
-        files = SUPPLEMENTS.get(record["jar"], ())
+        # A matching filename alone does not establish the artifact identity.
+        files = (SUPPLEMENTS.get(record["jar"], ())
+                 if locked.get(record["jar"]) == record["sha256"] else ())
         paths = []
         for filename, digest in files:
             data = (docs / filename).read_bytes()
@@ -118,16 +135,36 @@ def upstream_supplements(records):
     return supplements
 
 
-def package(jar, destination, check_security=False):
+LOGBACK_SOURCE_SHA256 = "914e491172dc14f0ff4d164b0431f71176477ed0468548f683c7a6b132f20a59"
+
+
+def logback_source(source):
+    # Full git archive of the official v_1.5.38 commit, including build POMs,
+    # module source, tests and upstream legal notices. No code is executed.
+    data = source.read_bytes()
+    if hashlib.sha256(data).hexdigest() != LOGBACK_SOURCE_SHA256:
+        raise ValueError("Logback corresponding-source archive differs from verified commit")
+    return data
+
+
+def package(jar, destination, check_security=False, check_runtime=False, source=None):
     records, notices = inspect(jar)
     if check_security:
         assert_security_versions(records)
+    if check_runtime:
+        assert_runtime_lock(records)
+    if source is not None and not check_runtime:
+        raise ValueError("Logback source requires the exact runtime lock")
     supplemental = upstream_supplements(records)
+    if source is not None:
+        supplemental["upstream/logback-1.5.38-source.tar"] = logback_source(source)
     manifest = {"jar": jar.name, "sha256": hashlib.sha256(jar.read_bytes()).hexdigest(),
                 "runtime": records, "note": "Inventory of nested runtime JARs; missing notices/coordinates require review."}
     files = {"runtime.json": (json.dumps(manifest, sort_keys=True, indent=2) + "\n").encode()}
     files.update({"notices/" + path: data for path, data in notices.items()})
     files.update(supplemental)
+    if check_runtime:
+        files["runtime-lock.json"] = (json.dumps(runtime_lock(), indent=2, sort_keys=True) + "\n").encode()
     files["SHA256SUMS"] = "".join(f"{hashlib.sha256(data).hexdigest()}  {name}\n"
                                   for name, data in sorted(files.items())).encode()
     fd, temporary = tempfile.mkstemp(prefix=".runtime-inventory-", dir=destination.parent)
@@ -152,6 +189,8 @@ if __name__ == "__main__":
     parser.add_argument("jar", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--check-security-versions", action="store_true")
+    parser.add_argument("--check-runtime-lock", action="store_true")
+    parser.add_argument("--logback-source", type=Path)
     args = parser.parse_args()
-    manifest = package(args.jar, args.output, args.check_security_versions)
+    manifest = package(args.jar, args.output, args.check_security_versions, args.check_runtime_lock, args.logback_source)
     print(json.dumps(manifest, indent=2, sort_keys=True))
