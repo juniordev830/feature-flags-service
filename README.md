@@ -84,7 +84,10 @@ logs nem código executável. O inventário não substitui os avisos internos
 do JAR; preserve-os junto ao binário. A ausência de texto de licença em
 uma biblioteca exige revisão (`review-required`), e a presença do texto
 não certifica o direito de redistribuição. O ZIP pode incluir complementos
-verificados de versões precisas de JSpecify e Logback; veja as
+verificados de versões precisas de JSpecify e Logback, vinculados a hashes dos JARs.
+A opção `--check-runtime-lock` exige os 34 hashes auditados;
+`--logback-source` inclui o TAR exato da fonte correspondente dos dois módulos.
+O CI verifica ambos sem publicar artefatos; veja as
 [origens e pendências de direitos](docs/runtime-notices/SOURCES.md). Consulte também
 `mvn dependency:list -DincludeScope=runtime` para identificar dependências
 sem metadados Maven internos e audite as versões exatas antes da entrega.
