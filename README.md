@@ -69,6 +69,35 @@ processo de construção em uma pasta isolada, incluindo backup e recuperação
 após reiniciar; isso não certifica reprodução entre sistemas/toolchains
 diferentes. Nenhuma publicação comercial é feita automaticamente.
 
+### Inventário de distribuição e retorno de versão
+
+Gere o inventário a partir do JAR que realmente será distribuído:
+
+```bash
+python3 scripts/inventory-runtime.py target/feature-flags-service-0.1.0.jar runtime-notices.zip
+```
+
+O ZIP auxiliar registra SHA-256 do JAR e de cada biblioteca em
+`BOOT-INF/lib`, coordenadas Maven quando presentes no próprio arquivo,
+textos de licença/avisos originais e `SHA256SUMS`. Não inclui flags, token,
+logs nem código executável. O inventário não substitui os avisos internos
+do JAR; preserve-os junto ao binário. A ausência de texto de licença em
+uma biblioteca exige revisão (`review-required`), e a presença do texto
+não certifica o direito de redistribuição. Consulte também
+`mvn dependency:list -DincludeScope=runtime` para identificar dependências
+sem metadados Maven internos e audite as versões exatas antes da entrega.
+O CI verifica CRC, integridade e dois inventários idênticos a partir de
+dois builds idênticos da mesma versão, sem publicar nenhum artefato.
+
+Antes de atualizar, exporte e valide todas as partes do snapshot e
+preserve o JAR anterior com seus avisos. Pare o processo local, execute
+a versão nova em uma pasta privada, restaure as partes em um catálogo
+vazio e confira as configurações. Caso precise retornar, pare o processo
+novo, execute o JAR anterior e importe o snapshot previamente validado,
+sem misturar revisões. Nunca trate o histórico de auditoria em memória como
+backup persistente. O token administrativo deve ser fornecido novamente
+pelo ambiente. Confira o [histórico de versões](CHANGELOG.md).
+
 ## Endpoints
 
 | Método | Rota | Autenticação | Comportamento |
