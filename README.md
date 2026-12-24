@@ -86,6 +86,7 @@ uma biblioteca exige revisão (`review-required`), e a presença do texto
 não certifica o direito de redistribuição. Consulte também
 `mvn dependency:list -DincludeScope=runtime` para identificar dependências
 sem metadados Maven internos e audite as versões exatas antes da entrega.
+A compilação fixa Tomcat 11.0.30 e SnakeYAML 2.7; o CI confere as versões dos JARs de execução, não apenas o POM. Consulte [avisos Tomcat](https://tomcat.apache.org/security-11.html#Fixed_in_Apache_Tomcat_11.0.30) e [histórico SnakeYAML](https://github.com/snakeyaml/snakeyaml/blob/master/src/changes/changes.xml). A atualização não certifica ausência de outras vulnerabilidades.
 O CI verifica CRC, integridade e dois inventários idênticos a partir de
 dois builds idênticos da mesma versão, sem publicar nenhum artefato.
 
