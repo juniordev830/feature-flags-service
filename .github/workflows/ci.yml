@@ -14,4 +14,11 @@ jobs:
           distribution: temurin
           java-version: '17'
           cache: maven
-      - run: mvn -B -ntp test
+      - run: mvn -B -ntp package
+      - name: Verify packaged local service and reproducibility
+        run: |
+          cp target/feature-flags-service-0.1.0.jar "$RUNNER_TEMP/first.jar"
+          mvn -B -ntp clean package -DskipTests
+          cmp "$RUNNER_TEMP/first.jar" target/feature-flags-service-0.1.0.jar
+          sha256sum target/feature-flags-service-0.1.0.jar
+          python3 scripts/smoke-package.py target/feature-flags-service-0.1.0.jar

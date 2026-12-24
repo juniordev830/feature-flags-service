@@ -24,6 +24,7 @@ public class FlagController {
     private final NavigableMap<String, Configuration> flags = new TreeMap<>();
     private final FlagAuditLog audit = new FlagAuditLog();
     private static final int MAX_SNAPSHOT_FLAGS = 500;
+    private static final int MAX_REGISTRY_FLAGS = 10_000;
     private static final String SNAPSHOT_NEXT_AFTER_HEADER = "X-Snapshot-Next-After";
     private static final String SNAPSHOT_REVISION_HEADER = "X-Snapshot-Revision";
     private String snapshotRevision = UUID.randomUUID().toString();
@@ -33,6 +34,13 @@ public class FlagController {
         snapshotRevision = UUID.randomUUID().toString();
     }
     @Value("${feature.flags.admin-token:}") private String adminToken;
+
+    /** Called while holding the registry monitor, before any mutation. */
+    private void requireCapacity(Collection<String> names) {
+        long added = names.stream().filter(name -> !flags.containsKey(name)).count();
+        if (added > MAX_REGISTRY_FLAGS - flags.size())
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Registry capacity reached");
+    }
 
     private void validateName(String name) {
         if (!NAME.matcher(name).matches())
@@ -86,6 +94,7 @@ public class FlagController {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid bulk flag update");
             validated.put(name, enabled);
         });
+        requireCapacity(validated.keySet());
         validated.forEach((name, enabled) -> flags.compute(name,
                 (key, existing) -> new Configuration(enabled, existing == null ? 100 : existing.rolloutPercentage())));
         recordMutation("bulk-update", validated.keySet());
@@ -100,6 +109,7 @@ public class FlagController {
         requireAdminToken(supplied);
         if (update == null || update.enabled() == null)
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "enabled required");
+        requireCapacity(java.util.List.of(name));
         flags.compute(name, (key, existing) -> new Configuration(
                 update.enabled(), existing == null ? 100 : existing.rolloutPercentage()));
         recordMutation("update", java.util.List.of(name));
@@ -299,11 +309,12 @@ public class FlagController {
      * The response lists the names that would be updated, without changing state.
      */
     @PostMapping("/snapshot/validate")
-    public SnapshotImportResult previewSnapshot(
+    public synchronized SnapshotImportResult previewSnapshot(
             @RequestHeader(value = "X-Admin-Token", required = false) String supplied,
             @RequestBody SnapshotImportRequest request) {
         requireAdminToken(supplied);
         var validated = validateSnapshot(request);
+        requireCapacity(validated.keySet());
         return new SnapshotImportResult(1, validated.size(), java.util.List.copyOf(validated.keySet()));
     }
 
@@ -325,6 +336,7 @@ public class FlagController {
             @RequestBody SnapshotImportRequest request) {
         requireAdminToken(supplied);
         var validated = validateSnapshot(request);
+        requireCapacity(validated.keySet());
         var changes = validated.entrySet().stream().map(entry -> {
             Configuration proposed = entry.getValue();
             Configuration current = flags.get(entry.getKey());
@@ -357,6 +369,7 @@ public class FlagController {
         if (expectedRevision != null && !snapshotRevision.equals(expectedRevision))
             throw new ResponseStatusException(HttpStatus.PRECONDITION_FAILED, "Snapshot preview is stale");
         var validated = validateSnapshot(request);
+        requireCapacity(validated.keySet());
         if (!validated.isEmpty()) {
             flags.putAll(validated);
             recordMutation("snapshot-import", validated.keySet());
