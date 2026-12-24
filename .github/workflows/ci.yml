@@ -23,6 +23,7 @@ jobs:
           cmp "$RUNNER_TEMP/first.jar" target/feature-flags-service-0.1.0.jar
           sha256sum target/feature-flags-service-0.1.0.jar
           python3 scripts/smoke-package.py target/feature-flags-service-0.1.0.jar
+          python3 scripts/benchmark-package.py target/feature-flags-service-0.1.0.jar
           python3 scripts/inventory-runtime.py "$RUNNER_TEMP/first.jar" "$RUNNER_TEMP/first-notices.zip" --check-security-versions
           # Use the same filename so the manifest describes the same artifact.
           mkdir "$RUNNER_TEMP/rebuild"

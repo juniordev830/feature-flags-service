@@ -84,14 +84,50 @@ def assert_security_versions(records):
         raise ValueError("unexpected Tomcat/SnakeYAML runtime artifact versions")
 
 
+# Independently verified text from exact upstream tags. Keep upstream declarations
+# distinct from notices embedded in the artifact; these are not a legal clearance.
+SUPPLEMENTS = {
+    "jspecify-1.0.1.jar": (
+        ("jspecify-1.0.1-LICENSE.txt", "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"),),
+    "logback-classic-1.5.38.jar": (
+        ("logback-1.5.38-LICENSE-declaration.txt", "f1eedf4f2cb9e901d6ae549a06d0c20dcde0136d37e38b50adaf51d4673f66d2"),
+        ("logback-1.5.38-module-LICENSE.txt", "9224b901579a551596e2a6f0b3488ce833f557bd1c83179858081a0f16a19209")),
+    "logback-core-1.5.38.jar": (
+        ("logback-1.5.38-LICENSE-declaration.txt", "f1eedf4f2cb9e901d6ae549a06d0c20dcde0136d37e38b50adaf51d4673f66d2"),
+        ("logback-1.5.38-module-LICENSE.txt", "9224b901579a551596e2a6f0b3488ce833f557bd1c83179858081a0f16a19209")),
+}
+
+
+def upstream_supplements(records):
+    docs = Path(__file__).resolve().parents[1] / "docs" / "runtime-notices"
+    supplements = {}
+    for record in records:
+        files = SUPPLEMENTS.get(record["jar"], ())
+        paths = []
+        for filename, digest in files:
+            data = (docs / filename).read_bytes()
+            if hashlib.sha256(data).hexdigest() != digest:
+                raise ValueError(f"upstream notice hash mismatch: {filename}")
+            member = "upstream/" + record["jar"] + "/" + filename
+            supplements[member] = data
+            paths.append(member)
+        if paths:
+            record["supplemental_notices"] = paths
+    if supplements:
+        supplements["upstream/SOURCES.md"] = (docs / "SOURCES.md").read_bytes()
+    return supplements
+
+
 def package(jar, destination, check_security=False):
     records, notices = inspect(jar)
     if check_security:
         assert_security_versions(records)
+    supplemental = upstream_supplements(records)
     manifest = {"jar": jar.name, "sha256": hashlib.sha256(jar.read_bytes()).hexdigest(),
                 "runtime": records, "note": "Inventory of nested runtime JARs; missing notices/coordinates require review."}
     files = {"runtime.json": (json.dumps(manifest, sort_keys=True, indent=2) + "\n").encode()}
     files.update({"notices/" + path: data for path, data in notices.items()})
+    files.update(supplemental)
     files["SHA256SUMS"] = "".join(f"{hashlib.sha256(data).hexdigest()}  {name}\n"
                                   for name, data in sorted(files.items())).encode()
     fd, temporary = tempfile.mkstemp(prefix=".runtime-inventory-", dir=destination.parent)
