@@ -18,6 +18,8 @@ flowchart TD
     C("Flags e configurações<br/>memória do processo")
     D("Inclusão gradual<br/>RolloutPolicy.java")
     E("Histórico de alterações<br/>FlagAuditLog.java")
+    F("JAR local<br/>Maven package")
+    F -->|"executa em loopback"| B
     A -->|"envia consulta ou alteração a"| B
     B -->|"lê e altera"| C
     B -->|"avalia inclusão com"| D
@@ -45,6 +47,27 @@ mvn spring-boot:run
 ```
 
 Por padrão, o serviço escuta somente em `127.0.0.1:8080`.
+
+### Candidato executável local
+
+Com JDK 17 e Maven, a partir de um checkout limpo:
+
+```bash
+mvn -B -ntp package
+export FEATURE_FLAGS_ADMIN_TOKEN="$(python3 -c 'import secrets;print(secrets.token_urlsafe(40))')"
+java -jar target/feature-flags-service-0.1.0.jar
+```
+
+O JAR Spring Boot inclui as dependências de execução e a licença MIT do
+projeto; mantenha os avisos das dependências (arquivos dentro dos JARs em
+BOOT-INF/lib) e revise suas condições antes de redistribuir. Não inclui
+flags, dados de usuário ou token administrativo. A primeira compilação
+pode precisar baixar dependências Maven; executar o JAR não exige Maven ou
+rede externa. Rode em pasta privada usando o endereço de loopback padrão.
+O CI compara dois builds da mesma versão e testa o JAR extraído do
+processo de construção em uma pasta isolada, incluindo backup e recuperação
+após reiniciar; isso não certifica reprodução entre sistemas/toolchains
+diferentes. Nenhuma publicação comercial é feita automaticamente.
 
 ## Endpoints
 
@@ -108,6 +131,13 @@ O GitHub Actions executa testes em pushes e pull requests, incluindo casos de au
 ## Segurança e limitações
 
 O token administrativo não deve ser versionado nem colocado em logs. Apesar de o serviço estar restrito a localhost, **o endpoint público de leitura não deve ser exposto na internet** sem autenticação e TLS adequados. As flags e o histórico de alterações são armazenados somente em memória; não há autorização multiusuário nem persistência, e os dados são perdidos ao reiniciar. Uma única listagem, avaliação em lote ou matriz observa uma configuração consistente.
+O registro em memória tem limite de 10.000 flags para conter crescimento
+acidental; uma operação que criaria nomes além desse limite retorna HTTP
+409 sem alterar flags, auditoria ou revisão. Atualizações de nomes
+existentes e exclusões continuam disponíveis; validação e prévia de
+snapshot também verificam o limite. Backups com mais de 500 flags devem
+usar páginas e revisão consistente. Esse limite não é uma garantia de
+proteção contra todo consumo de recursos.
 
 ## Evolução planejada
 
