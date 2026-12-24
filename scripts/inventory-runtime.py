@@ -74,8 +74,20 @@ def inspect(jar):
     return result, notices
 
 
-def package(jar, destination):
+def assert_security_versions(records):
+    """Verify the pinned security versions in the final executable artifact."""
+    expected = {"tomcat-embed-core-11.0.30.jar", "tomcat-embed-el-11.0.30.jar",
+                "tomcat-embed-websocket-11.0.30.jar", "snakeyaml-2.7.jar"}
+    actual = {record["jar"] for record in records
+              if record["jar"].startswith(("tomcat-embed-", "snakeyaml-"))}
+    if actual != expected:
+        raise ValueError("unexpected Tomcat/SnakeYAML runtime artifact versions")
+
+
+def package(jar, destination, check_security=False):
     records, notices = inspect(jar)
+    if check_security:
+        assert_security_versions(records)
     manifest = {"jar": jar.name, "sha256": hashlib.sha256(jar.read_bytes()).hexdigest(),
                 "runtime": records, "note": "Inventory of nested runtime JARs; missing notices/coordinates require review."}
     files = {"runtime.json": (json.dumps(manifest, sort_keys=True, indent=2) + "\n").encode()}
@@ -103,6 +115,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("jar", type=Path)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--check-security-versions", action="store_true")
     args = parser.parse_args()
-    manifest = package(args.jar, args.output)
+    manifest = package(args.jar, args.output, args.check_security_versions)
     print(json.dumps(manifest, indent=2, sort_keys=True))

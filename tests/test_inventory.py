@@ -46,6 +46,19 @@ class RuntimeInventoryTests(unittest.TestCase):
                 with self.assertRaises((ValueError, zipfile.BadZipFile)):
                     inventory.inspect(path)
 
+    def test_runtime_security_versions(self):
+        expected = ["tomcat-embed-core-11.0.30.jar",
+                    "tomcat-embed-el-11.0.30.jar",
+                    "tomcat-embed-websocket-11.0.30.jar",
+                    "snakeyaml-2.7.jar"]
+        records = [{"jar": name} for name in expected]
+        inventory.assert_security_versions(records)
+        for old in ["tomcat-embed-core-11.0.27.jar", "snakeyaml-2.5.jar"]:
+            with self.assertRaises(ValueError):
+                inventory.assert_security_versions(records + [{"jar": old}])
+        with self.assertRaises(ValueError):
+            inventory.assert_security_versions(records[:-1])
+
     def test_output_deterministic_and_does_not_overwrite(self):
         with tempfile.TemporaryDirectory() as work:
             root = Path(work)
