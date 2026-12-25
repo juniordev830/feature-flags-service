@@ -34,7 +34,10 @@ flowchart TD
 
 ## Estado
 
-**MVP funcional / projeto inicial de portfólio.** Não é um produto pronto para produção.
+**Versão executável local 0.1.0 para um único administrador.** API de
+feature flags para desenvolvimento e experimentação local, com
+receitas de recuperação manual e distribuição versionada. Não é um
+serviço multiusuário, persistente ou pronto para exposição em produção.
 
 ## Como executar
 
@@ -71,24 +74,28 @@ diferentes. Nenhuma publicação comercial é feita automaticamente.
 
 ### Inventário de distribuição e retorno de versão
 
-Gere o inventário a partir do JAR que realmente será distribuído:
+Gere um inventário básico de auditoria a partir do JAR que realmente será distribuído (não é o pacote completo de redistribuição):
 
 ```bash
 python3 scripts/inventory-runtime.py target/feature-flags-service-0.1.0.jar runtime-notices.zip
 ```
 
+Para preparar o conjunto completo de distribuição, siga o [comando estrito e as condições aplicáveis](docs/runtime-notices/SOURCES.md#montar-inventário-para-distribuição-local), incluindo os dois TARs de fontes.
+
 O ZIP auxiliar registra SHA-256 do JAR e de cada biblioteca em
 `BOOT-INF/lib`, coordenadas Maven quando presentes no próprio arquivo,
 textos de licença/avisos originais e `SHA256SUMS`. Não inclui flags, token,
-logs nem código executável. O inventário não substitui os avisos internos
+logs nem código executável; pode incluir arquivos-fonte de terceiros. O inventário não substitui os avisos internos
 do JAR; preserve-os junto ao binário. A ausência de texto de licença em
 uma biblioteca exige revisão (`review-required`), e a presença do texto
-não certifica o direito de redistribuição. O ZIP pode incluir complementos
-verificados de versões precisas de JSpecify e Logback, vinculados a hashes dos JARs.
-A opção `--check-runtime-lock` exige os 34 hashes auditados;
-`--logback-source` inclui o TAR exato da fonte correspondente dos dois módulos.
-O CI verifica ambos sem publicar artefatos; veja as
-[origens e pendências de direitos](docs/runtime-notices/SOURCES.md). Consulte também
+não certifica o direito de redistribuição. O ZIP pode incluir complementos verificados de JSpecify, SnakeYAML,
+Logback e Spring Boot loader. A opção `--check-runtime-lock` exige os
+34 hashes auditados e inclui os schemas editáveis do Tomcat;
+`--check-loader` verifica as classes de bootstrap fora dos JARs aninhados
+e preserva seus avisos. `--logback-source` e `--jakarta-source`
+incluem as árvores-fonte correspondentes exatas (EPL-2.0).
+O CI verifica os dois arquivos-fonte, a identidade do loader e os JARs sem publicar artefatos; veja as
+[origens, condições e limites de redistribuição](docs/runtime-notices/SOURCES.md). Consulte também
 `mvn dependency:list -DincludeScope=runtime` para identificar dependências
 sem metadados Maven internos e audite as versões exatas antes da entrega.
 A compilação fixa Tomcat 11.0.30 e SnakeYAML 2.7; o CI confere as versões dos JARs de execução, não apenas o POM. Consulte [avisos Tomcat](https://tomcat.apache.org/security-11.html#Fixed_in_Apache_Tomcat_11.0.30) e [histórico SnakeYAML](https://github.com/snakeyaml/snakeyaml/blob/master/src/changes/changes.xml). A atualização não certifica ausência de outras vulnerabilidades.
