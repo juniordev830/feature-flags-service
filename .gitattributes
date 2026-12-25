@@ -1,3 +1,4 @@
 # Exact upstream legal notices contain intentional whitespace; do not normalize.
+docs/runtime-notices/*.txt -text
 docs/runtime-notices/logback-1.5.38-LICENSE-declaration.txt -text whitespace=-blank-at-eol,-blank-at-eof
 docs/runtime-notices/logback-1.5.38-module-LICENSE.txt -text whitespace=-blank-at-eol,-blank-at-eof

@@ -1,0 +1,8 @@
+JSpecify 1.0.1
+Copyright 2018-2020 The JSpecify Authors.
+Copyright 2022 The JSpecify Authors.
+Licensed under the Apache License, Version 2.0.
+
+Attributions retained from the five Java source files in the official
+Maven Central artifact org.jspecify:jspecify:1.0.1:sources.
+See SOURCES.md for exact source identity.
